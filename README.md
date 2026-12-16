@@ -23,7 +23,7 @@ render(template; packages=[(name="Foo", stars=20, new=true), (name="Bar", stars=
 - **Expressions:** all operators, tests, slices, literals, and the common methods of strings, lists and dictionaries. `range`, `dict`, `namespace`, `cycler` and `joiner`.
 - **Filters:** all but `filesizeformat`, `pprint`, `random`, `urlize`, `wordwrap` and `xmlattr`.
 
-Other features of Jinja2 throw an `UnsupportedError` that names them: template inheritance and includes, `call` blocks, recursive loops, argument unpacking, and extensions. There is no automatic escaping, so use the `escape` filter for values in HTML. Custom filters are not supported.
+Other features of Jinja2 throw an `UnsupportedError` that names them: template inheritance and includes, `call` blocks, recursive loops, argument unpacking, `varargs` and `kwargs` in macros, `lipsum`, some methods, tests and `%` formats, integers of more than 64 bits, and extensions. There is no automatic escaping, so use the `escape` filter for values in HTML. Custom filters are not supported.
 
 ## Lazy values
 

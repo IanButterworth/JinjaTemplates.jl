@@ -60,7 +60,17 @@ JinjaTemplates.load(c::Counter) = (c.loads += 1; "loaded")
 
     @testset "errors" begin
         @test_throws UnsupportedError("the 'extends' tag") Template("{% extends 'a' %}")
-        @test_throws UnsupportedError Template("{{ x | wordwrap }}")
+        @testset "$source" for source in [
+            "{{ x | wordwrap }}", "{{ x is callable }}", "{{ [x] | select('callable') }}",
+            "{{ '%(a)s' % {'a': 1} }}", "{{ '%x' % 255 }}", "{{ 'a'.center(5) }}",
+            "{{ {}.setdefault('a', 1) }}", "{{ [].sort() }}", "{{ lipsum() }}",
+            "{{ 99999999999999999999 }}",
+            "{% macro m() %}{{ varargs }}{% endmacro %}{{ m(1) }}",
+        ]
+            @test_throws UnsupportedError render(Template(source); x=1)
+        end
+        @test render(Template("{% macro m(kwargs) %}{{ kwargs }}{% endmacro %}{{ m(1) }}")) == "1"
+        @test render(Template("{{ '%%(a)' % () }}")) == "%(a)"
         @test sprint(showerror, TemplateError("a")) == "TemplateError: a"
         @test sprint(showerror, UnsupportedError("a")) ==
               "UnsupportedError: the template uses a, which is not supported"

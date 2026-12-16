@@ -405,7 +405,12 @@ function parse_macro!(p::Parser)
         end
     end
     end_block!(p)
+    start = p.pos
     body = parse_body!(p, ["endmacro"])
+    for t in view(p.tokens, start:(p.pos - 1))
+        t.kind === :name && t.text in ("varargs", "kwargs") && !(t.text in params) &&
+            unsupported("'$(t.text)' in a macro")
+    end
     p.pos += 1
     accept!(p, :name, name)
     end_block!(p)
@@ -537,7 +542,7 @@ function parse_primary!(p::Parser)
         end
         return literal(s)
     elseif t.kind === :int
-        return literal(parse(Int64, t.text))
+        return parse_int(t)
     elseif t.kind === :float
         return literal(parse(Float64, t.text))
     elseif t.text == "("
@@ -587,12 +592,18 @@ function parse_call!(p::Parser)
     return args, names
 end
 
+function parse_int(t::Token)
+    value = tryparse(Int64, t.text)
+    value === nothing && unsupported("the large number '$(t.text)'")
+    return literal(value)
+end
+
 function parse_postfix!(p::Parser, node::Node)
     while true
         if accept!(p, :op, ".")
             t = advance!(p)
             if t.kind === :int
-                node = Node(:item, "", [node, literal(parse(Int64, t.text))])
+                node = Node(:item, "", [node, parse_int(t)])
             else
                 t.kind === :name || syntax_error(t, "a name or number")
                 node = Node(:attr, t.text, [node])
@@ -651,7 +662,7 @@ function parse_filters!(p::Parser, node::Node)
                    (t.kind === :name && !(t.text in ("else", "or", "and", "is", "if")))
                 push!(args, parse_postfix!(p, parse_primary!(p)))
             end
-            name in TESTS || throw(TemplateError("No test named '$name'."))
+            check_test(name)
             node = Node(:test, name, args)
             negated && (node = Node(:not, "", [node]))
         else

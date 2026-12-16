@@ -20,6 +20,7 @@ const TESTS = [
     "mapping", "ne", "none", "number", "odd", "sameas", "sequence", "string", "true",
     "undefined", "upper",
 ]
+const UNSUPPORTED_TESTS = ["callable", "escaped", "filter", "test"]
 
 mutable struct Scopes
     stack::Vector{Dict{String,Any}}
@@ -43,6 +44,12 @@ render_error(message::String) = throw(TemplateError(message))
 function check_filter(name::String)
     name in UNSUPPORTED_FILTERS && unsupported("the filter '$name'")
     name in FILTERS || render_error("No filter named '$name'.")
+    return nothing
+end
+
+function check_test(name::String)
+    name in UNSUPPORTED_TESTS && unsupported("the test '$name'")
+    name in TESTS || render_error("No test named '$name'.")
     return nothing
 end
 
@@ -80,6 +87,7 @@ function lookup(s::Scopes, name::String)::Any
         haskey(scope, name) && return resolve(scope[name])
     end
     name in ("cycler", "dict", "joiner", "namespace", "range") && return GlobalFunction(name)
+    name == "lipsum" && unsupported("the function 'lipsum'")
     return Undefined(name)
 end
 
@@ -535,7 +543,7 @@ function percent_format(format::String, values::Vector{Any})
     io = IOBuffer()
     used = 0
     pos = 1
-    for m in eachmatch(r"%([-+0]*)(\d*)(?:\.(\d+))?([a-zA-Z%])", format)
+    for m in eachmatch(r"%([-+0]*)(\d*)(?:\.(\d+))?([a-zA-Z%(])", format)
         print(io, SubString(format, pos, prevind(format, m.offset)))
         pos = m.offset + ncodeunits(m.match)
         flags, width = something(m[1]), something(m[2])
@@ -545,6 +553,7 @@ function percent_format(format::String, values::Vector{Any})
             print(io, '%')
             continue
         end
+        kind == "(" && unsupported("a format with names, like '%(name)s'")
         used += 1
         used <= length(values) || render_error("not enough arguments for format string")
         v = resolve(values[used])
@@ -593,12 +602,16 @@ const UNSUPPORTED_STRING_METHODS = [
     "rpartition", "swapcase", "translate", "zfill",
 ]
 const LIST_METHODS = ["append", "count", "extend", "index", "insert", "pop", "reverse"]
+const UNSUPPORTED_LIST_METHODS = ["clear", "copy", "remove", "sort"]
 const DICT_METHODS = ["get", "items", "keys", "update", "values"]
+const UNSUPPORTED_DICT_METHODS =
+    ["clear", "copy", "fromkeys", "pop", "popitem", "setdefault"]
 
 function get_attribute(v::Any, name::String)::Any
     if v isa Mapping
         # Methods of dictionaries win over keys when accessed as attributes.
         name in DICT_METHODS && return Method(v, name)
+        name in UNSUPPORTED_DICT_METHODS && unsupported("the dictionary method '$name'")
         return haskey(v, name) ? resolve(v[name]) : missing_attribute(v, name)
     elseif v isa Namespace
         return haskey(v.values, name) ? resolve(v.values[name]) : Undefined(name)
@@ -613,6 +626,8 @@ function get_attribute(v::Any, name::String)::Any
         name in ("next", "reset") && return Method(v, name)
     elseif v isa Vector{Any} && name in LIST_METHODS
         return Method(v, name)
+    elseif v isa Vector{Any} && name in UNSUPPORTED_LIST_METHODS
+        unsupported("the list method '$name'")
     elseif v isa TemplateTuple && length(v.items) == 2 && name in ("grouper", "list")
         # The groups made by the `groupby` filter.
         return v.items[name == "grouper" ? 1 : 2]
@@ -1036,7 +1051,7 @@ function selects(item::Any, a::Arguments, attribute::Bool)::Bool
     attribute && (item = attribute_path(item, argument(a, 1, "attribute")))
     length(a.positional) <= skip && return truthy(item)
     test = to_string(a.positional[skip + 1])
-    test in TESTS || render_error("No test named '$test'.")
+    check_test(test)
     return apply_test(test, item, a.positional[(skip + 2):end])
 end
 
