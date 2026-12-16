@@ -1,0 +1,9 @@
+name = "TrimTest"
+uuid = "91cc5a41-c70b-4244-a13e-8cadef8f6c22"
+version = "0.1.0"
+
+[deps]
+JinjaTemplates = "11926135-2b08-40a1-867f-d470cb8f2c91"
+
+[sources]
+JinjaTemplates = {path = "../.."}
