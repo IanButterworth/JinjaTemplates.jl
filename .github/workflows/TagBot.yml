@@ -1,0 +1,21 @@
+name: TagBot
+
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: read
+  pull-requests: read
+
+jobs:
+  TagBot:
+    if: github.event_name == 'workflow_dispatch' || github.actor == 'JuliaTagBot'
+    runs-on: ubuntu-latest
+    steps:
+      # Tries the Julia version of TagBot, https://github.com/JuliaRegistries/TagBot/pull/630
+      - uses: JuliaRegistries/TagBot@ib/julia-port
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
